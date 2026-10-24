@@ -8,6 +8,7 @@ enum IslandDefaults {
     static let windDriveLogoPresetKey = "island.settings.windDrive.logoPreset"
     static let windDriveUsesCustomLogoKey = "island.settings.windDrive.usesCustomLogo"
     static let windDriveCustomLogoPathKey = "island.settings.windDrive.customLogoPath"
+    static let fanMachineKindKey = "island.settings.fan.machineKind"
     static let enabledModuleIDsKey = "island.settings.enabledModuleIDs"
     static let fanModuleDefaultEnabledMigrationKey = "island.settings.fanModule.defaultEnabledMigration"
 
@@ -19,6 +20,22 @@ enum IslandDefaults {
         if defaults.object(forKey: audioMutedKey) == nil,
            defaults.object(forKey: legacyAudioMutedKey) != nil {
             defaults.set(defaults.bool(forKey: legacyAudioMutedKey), forKey: audioMutedKey)
+        }
+    }
+}
+
+enum FanMachineKind: String, CaseIterable, Identifiable {
+    case fan
+    case airConditioner
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .fan:
+            return "Fan"
+        case .airConditioner:
+            return "Air Conditioner"
         }
     }
 }

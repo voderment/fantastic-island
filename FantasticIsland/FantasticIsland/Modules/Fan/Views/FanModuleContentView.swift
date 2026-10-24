@@ -4,32 +4,49 @@ enum FanModuleMetrics {
     static let visualHeight: CGFloat = 286
     static let airflowHeight: CGFloat = 252
     static let fanClearance: CGFloat = 118
+    static let airConditionerYOffset: CGFloat = -38
 }
 
 struct FanModuleLiveContentView: View {
     @ObservedObject var model: FanModuleModel
 
     var body: some View {
-        FanModuleContentView(state: model.makeRenderState())
+        FanModuleContentView(
+            state: model.makeRenderState(),
+            airConditionerControlActions: AirConditionerControlActions(
+                setPower: model.setAirConditionerPower,
+                decreaseTemperature: model.decreaseAirConditionerTemperature,
+                increaseTemperature: model.increaseAirConditionerTemperature
+            )
+        )
     }
 }
 
 struct FanModuleContentView: View {
     let state: FanModuleRenderState
+    var airConditionerControlActions = AirConditionerControlActions.disabled
 
     var body: some View {
         ZStack {
-            FanAirflowFieldView(isSpinning: state.animationState.isSpinning)
+            FanAirflowFieldView(
+                isSpinning: state.animationState.isSpinning,
+                machineKind: state.machineKind,
+                airConditionerIsOn: state.airConditionerIsOn
+            )
                 .frame(height: FanModuleMetrics.airflowHeight)
-                .opacity(state.animationState.isSpinning ? 1 : 0.56)
                 .allowsHitTesting(false)
 
             OpenedIslandFanHeroView(
                 animationState: state.animationState,
                 logoPreset: state.logoPreset,
                 customImage: state.customImage,
+                machineKind: state.machineKind,
+                airConditionerIsOn: state.airConditionerIsOn,
+                airConditionerTemperature: state.airConditionerTemperature,
+                airConditionerControlActions: airConditionerControlActions,
                 showsBasePlate: false
             )
+            .offset(y: state.machineKind == .airConditioner ? FanModuleMetrics.airConditionerYOffset : 0)
         }
         .frame(maxWidth: .infinity, minHeight: FanModuleMetrics.visualHeight, alignment: .center)
     }
@@ -37,23 +54,192 @@ struct FanModuleContentView: View {
 
 private struct FanAirflowFieldView: View {
     let isSpinning: Bool
+    let machineKind: FanMachineKind
+    let airConditionerIsOn: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
-            if isSpinning && !reduceMotion {
-                TimelineView(.animation) { timeline in
-                    FanAirflowCanvasView(
-                        time: timeline.date.timeIntervalSinceReferenceDate,
-                        isSpinning: true
-                    )
+            switch machineKind {
+            case .fan:
+                fanAirflow
+                    .opacity(isSpinning ? 1 : 0.56)
+            case .airConditioner:
+                if airConditionerIsOn {
+                    airConditionerAirflow
                 }
-            } else {
-                FanAirflowCanvasView(time: 0, isSpinning: false)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private var fanAirflow: some View {
+        if isSpinning && !reduceMotion {
+            TimelineView(.animation) { timeline in
+                FanAirflowCanvasView(
+                    time: timeline.date.timeIntervalSinceReferenceDate,
+                    isSpinning: true
+                )
+            }
+        } else {
+            FanAirflowCanvasView(time: 0, isSpinning: false)
+        }
+    }
+
+    @ViewBuilder
+    private var airConditionerAirflow: some View {
+        if !reduceMotion {
+            TimelineView(.animation) { timeline in
+                AirConditionerAirflowCanvasView(
+                    time: timeline.date.timeIntervalSinceReferenceDate,
+                    isBlowing: true
+                )
+            }
+        } else {
+            AirConditionerAirflowCanvasView(time: 0, isBlowing: true)
+        }
+    }
+}
+
+private struct AirConditionerAirflowCanvasView: View {
+    let time: TimeInterval
+    let isBlowing: Bool
+
+    var body: some View {
+        Canvas(opaque: false, colorMode: .linear, rendersAsynchronously: true) { context, size in
+            guard size.width > 0, size.height > 0 else {
+                return
+            }
+
+            drawOutletGlow(in: &context, size: size)
+            drawSoftAirBloom(in: &context, size: size)
+            drawFineMist(in: &context, size: size)
+        }
+    }
+
+    private var intensity: Double {
+        isBlowing ? 1 : 0.42
+    }
+
+    private func drawOutletGlow(in context: inout GraphicsContext, size: CGSize) {
+        let outletCenter = CGPoint(x: size.width * 0.5, y: size.height * 0.36)
+        let glowRect = CGRect(
+            x: size.width * 0.24,
+            y: size.height * 0.30,
+            width: size.width * 0.52,
+            height: size.height * 0.30
+        )
+
+        context.drawLayer { layer in
+            layer.addFilter(.blur(radius: 18))
+            layer.fill(
+                Path(ellipseIn: glowRect),
+                with: .radialGradient(
+                    Gradient(stops: [
+                        .init(color: Color.white.opacity(0.13 * intensity), location: 0),
+                        .init(color: Color(red: 0.60, green: 0.90, blue: 1).opacity(0.08 * intensity), location: 0.38),
+                        .init(color: Color.clear, location: 1),
+                    ]),
+                    center: outletCenter,
+                    startRadius: 8,
+                    endRadius: max(size.width, size.height) * 0.34
+                )
+            )
+        }
+    }
+
+    private func drawSoftAirBloom(in context: inout GraphicsContext, size: CGSize) {
+        context.drawLayer { layer in
+            layer.addFilter(.blur(radius: 22))
+
+            let centerX = size.width * 0.5
+            let startY = size.height * 0.37
+            let height = size.height * 0.50
+            let pulse = 0.86 + sin(time * 0.9) * 0.10
+
+            for index in 0..<5 {
+                let lane = CGFloat(index - 2)
+                let laneDrift = CGFloat(sin(time * 0.38 + Double(index) * 0.74)) * size.width * 0.012
+                let rect = CGRect(
+                    x: centerX + lane * size.width * 0.055 + laneDrift - size.width * 0.065,
+                    y: startY + abs(lane) * size.height * 0.018,
+                    width: size.width * (0.13 - abs(lane) * 0.010),
+                    height: height * (1 - abs(lane) * 0.045)
+                )
+                let opacity = (0.075 - Double(abs(index - 2)) * 0.007) * intensity * pulse
+
+                layer.fill(
+                    Path(ellipseIn: rect),
+                    with: .radialGradient(
+                        Gradient(stops: [
+                            .init(color: Color.white.opacity(opacity), location: 0),
+                            .init(color: Color(red: 0.68, green: 0.91, blue: 1).opacity(opacity * 0.70), location: 0.42),
+                            .init(color: Color.clear, location: 1),
+                        ]),
+                        center: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.18),
+                        startRadius: 6,
+                        endRadius: rect.height * 0.64
+                    )
+                )
+            }
+
+            let pooledRect = CGRect(
+                x: size.width * 0.24,
+                y: size.height * 0.62,
+                width: size.width * 0.52,
+                height: size.height * 0.24
+            )
+            layer.fill(
+                Path(ellipseIn: pooledRect),
+                with: .radialGradient(
+                    Gradient(stops: [
+                        .init(color: Color.white.opacity(0.055 * intensity), location: 0),
+                        .init(color: Color(red: 0.62, green: 0.88, blue: 1).opacity(0.045 * intensity), location: 0.48),
+                        .init(color: Color.clear, location: 1),
+                    ]),
+                    center: CGPoint(x: pooledRect.midX, y: pooledRect.midY),
+                    startRadius: 8,
+                    endRadius: pooledRect.width * 0.46
+                )
+            )
+        }
+    }
+
+    private func drawFineMist(in context: inout GraphicsContext, size: CGSize) {
+        guard isBlowing else {
+            return
+        }
+
+        context.drawLayer { layer in
+            layer.addFilter(.blur(radius: 4.5))
+
+            for index in 0..<34 {
+                let seed = Double(index)
+                let baseProgress = pseudoRandom(seed * 17.3)
+                let progress = (baseProgress + time * (0.026 + pseudoRandom(seed) * 0.030))
+                    .truncatingRemainder(dividingBy: 1)
+                let spread = size.width * (0.10 + CGFloat(progress) * 0.26)
+                let x = size.width * 0.5
+                    + (CGFloat(pseudoRandom(seed * 9.1)) - 0.5) * spread
+                    + CGFloat(sin(time * 0.42 + seed)) * 8
+                let y = size.height * (0.38 + CGFloat(progress) * 0.52)
+                let dotSize = CGFloat(5.0 + pseudoRandom(seed * 3.7) * 12.0)
+                let fade = sin(progress * .pi)
+                let rect = CGRect(x: x, y: y, width: dotSize, height: dotSize * 0.62)
+
+                layer.fill(
+                    Path(ellipseIn: rect),
+                    with: .color(Color(red: 0.78, green: 0.94, blue: 1).opacity(0.090 * fade * intensity))
+                )
+            }
+        }
+    }
+
+    private func pseudoRandom(_ value: Double) -> Double {
+        let rawValue = sin(value * 12.9898) * 43758.5453
+        return rawValue - floor(rawValue)
     }
 }
 

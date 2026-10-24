@@ -69,6 +69,7 @@ final class IslandAppModel: ObservableObject {
     @Published private(set) var usesCustomWindDriveLogo = false
     @Published private(set) var windDriveCustomLogoPath = ""
     @Published private(set) var windDriveCustomLogoImage: NSImage?
+    @Published private(set) var fanMachineKind: FanMachineKind = .fan
     @Published private(set) var enabledModuleIDs: Set<String> = []
     @Published var islandExpanded = false
     @Published private(set) var islandPeeking = false
@@ -166,6 +167,9 @@ final class IslandAppModel: ObservableObject {
         ) ?? .defaultMark
         self.usesCustomWindDriveLogo = defaults.bool(forKey: IslandDefaults.windDriveUsesCustomLogoKey)
         self.windDriveCustomLogoPath = defaults.string(forKey: IslandDefaults.windDriveCustomLogoPathKey) ?? ""
+        self.fanMachineKind = FanMachineKind(
+            rawValue: defaults.string(forKey: IslandDefaults.fanMachineKindKey) ?? ""
+        ) ?? .fan
         self.enabledModuleIDs = loadedEnabledModuleIDs
         self.selectedModuleID = loadedEnabledModuleIDs.contains(codexFanModule.id)
             ? codexFanModule.id
@@ -763,6 +767,16 @@ final class IslandAppModel: ObservableObject {
         UserDefaults.standard.set(false, forKey: IslandDefaults.windDriveUsesCustomLogoKey)
     }
 
+    func setFanMachineKind(_ kind: FanMachineKind) {
+        guard fanMachineKind != kind else {
+            return
+        }
+
+        fanMachineKind = kind
+        syncFanModulePresentation()
+        UserDefaults.standard.set(kind.rawValue, forKey: IslandDefaults.fanMachineKindKey)
+    }
+
     func isModuleEnabled(_ moduleID: String) -> Bool {
         enabledModuleIDs.contains(moduleID)
     }
@@ -883,7 +897,8 @@ final class IslandAppModel: ObservableObject {
         fanModule.updatePresentation(
             animationState: fanAnimationState,
             logoPreset: windDriveLogoPreset,
-            customImage: usesCustomWindDriveLogo ? windDriveCustomLogoImage : nil
+            customImage: usesCustomWindDriveLogo ? windDriveCustomLogoImage : nil,
+            machineKind: fanMachineKind
         )
     }
 
