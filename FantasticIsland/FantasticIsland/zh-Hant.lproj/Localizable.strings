@@ -27,6 +27,11 @@
 "Sound Effects" = "音效";
 "Enable Sound Effects" = "啟用音效";
 "Play fan start and stop cues based on activity." = "依活動狀態播放風扇啟停提示音。";
+"Machine" = "機器";
+"Fan Module Machine" = "Fan 模組機器";
+"Choose whether the Fan module renders a spinning fan or a wall-mounted air conditioner." = "選擇 Fan 模組顯示旋轉風扇或壁掛式空調。";
+"Fan" = "風扇";
+"Air Conditioner" = "空調";
 "Keyboard Shortcut" = "鍵盤快捷鍵";
 "Expand Notch Area" = "展開瀏海區";
 "Expands the notch surface from anywhere." = "可在任意位置快速展開瀏海面板。";
@@ -37,6 +42,7 @@
 
 "Drive Logo" = "驅動圖示";
 "Choose a preset icon or upload a custom square image for the logo in the middle of the fan." = "可選擇預設圖示，或上傳自訂方形圖片作為風扇中心圖示。";
+"Choose a preset icon or upload a custom square image. The mark appears on the fan hub or air conditioner face." = "可選擇預設圖示，或上傳自訂方形圖片；標識會顯示在風扇輪轂或空調面板上。";
 "Custom Image" = "自訂圖片";
 "Preset Icon" = "預設圖示";
 "Upload Square Image" = "上傳方形圖片";
@@ -105,6 +111,7 @@
 "Manage Codex hooks, bridge health, and the local runtime actions that feed this module." = "管理 Codex hooks、橋接健康狀態與本地執行操作。";
 "Choose how Fantastic Island connects to Clash, then tune runtime paths and operational actions." = "設定 Fantastic Island 與 Clash 的連線方式，並調整執行路徑與操作。";
 "Review the current media integration state and keep transport controls close at hand." = "檢視目前媒體整合狀態，並快速使用播放控制。";
+"Tune the fan module's machine, sound cues, and logo." = "設定 Fan 模組的機器、音效和圖示。";
 
 "Disconnected" = "未連線";
 "ready" = "就緒";

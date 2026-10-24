@@ -224,6 +224,22 @@ struct IslandSettingsView: View {
         )
 
         return VStack(alignment: .leading, spacing: 22) {
+            SettingsCard(title: "Machine") {
+                SettingsControlRow(
+                    title: "Fan Module Machine",
+                    detail: "Choose whether the Fan module renders a spinning fan or a wall-mounted air conditioner."
+                ) {
+                    CapsuleMenuPicker(
+                        selection: Binding(
+                            get: { model.fanMachineKind },
+                            set: { model.setFanMachineKind($0) }
+                        ),
+                        options: FanMachineKind.allCases,
+                        title: \.title
+                    )
+                }
+            }
+
             SettingsCard(title: "Sound Effects") {
                 ToggleRow(
                     title: "Enable Sound Effects",
@@ -241,7 +257,7 @@ struct IslandSettingsView: View {
 
             SettingsCard(title: "Drive Logo") {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Choose a preset icon or upload a custom square image for the logo in the middle of the fan.")
+                    Text("Choose a preset icon or upload a custom square image. The mark appears on the fan hub or air conditioner face.")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.5))
 
@@ -1285,7 +1301,7 @@ struct IslandSettingsView: View {
         case XPostModuleModel.moduleID:
             return "Configure your own X API credentials, sign in, and publish text-only posts from the island."
         case FanModuleModel.moduleID:
-            return "Tune the fan module's sound cues and center logo."
+            return "Tune the fan module's machine, sound cues, and logo."
         default:
             return nil
         }

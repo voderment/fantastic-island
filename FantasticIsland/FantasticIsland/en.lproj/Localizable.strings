@@ -27,6 +27,11 @@
 "Sound Effects" = "Sound Effects";
 "Enable Sound Effects" = "Enable Sound Effects";
 "Play fan start and stop cues based on activity." = "Play fan start and stop cues based on activity.";
+"Machine" = "Machine";
+"Fan Module Machine" = "Fan Module Machine";
+"Choose whether the Fan module renders a spinning fan or a wall-mounted air conditioner." = "Choose whether the Fan module renders a spinning fan or a wall-mounted air conditioner.";
+"Fan" = "Fan";
+"Air Conditioner" = "Air Conditioner";
 "Keyboard Shortcut" = "Keyboard Shortcut";
 "Expand Notch Area" = "Expand Notch Area";
 "Expands the notch surface from anywhere." = "Expands the notch surface from anywhere.";
@@ -37,6 +42,7 @@
 
 "Drive Logo" = "Drive Logo";
 "Choose a preset icon or upload a custom square image for the logo in the middle of the fan." = "Choose a preset icon or upload a custom square image for the logo in the middle of the fan.";
+"Choose a preset icon or upload a custom square image. The mark appears on the fan hub or air conditioner face." = "Choose a preset icon or upload a custom square image. The mark appears on the fan hub or air conditioner face.";
 "Custom Image" = "Custom Image";
 "Preset Icon" = "Preset Icon";
 "Upload Square Image" = "Upload Square Image";
@@ -105,6 +111,7 @@
 "Manage Codex hooks, bridge health, and the local runtime actions that feed this module." = "Manage Codex hooks, bridge health, and the local runtime actions that feed this module.";
 "Choose how Fantastic Island connects to Clash, then tune runtime paths and operational actions." = "Choose how Fantastic Island connects to Clash, then tune runtime paths and operational actions.";
 "Review the current media integration state and keep transport controls close at hand." = "Review the current media integration state and keep transport controls close at hand.";
+"Tune the fan module's machine, sound cues, and logo." = "Tune the fan module's machine, sound cues, and logo.";
 
 "Disconnected" = "Disconnected";
 "ready" = "ready";
