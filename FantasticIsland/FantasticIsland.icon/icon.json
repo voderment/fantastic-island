@@ -16,27 +16,14 @@
     {
       "layers" : [
         {
-          "fill" : "automatic",
-          "glass" : false,
-          "image-name" : "Image 9.png",
-          "name" : "Image 9",
-          "position" : {
-            "scale" : 2,
-            "translation-in-points" : [
-              8.703125,
-              -123.3359375
-            ]
-          }
-        },
-        {
           "glass" : false,
           "image-name" : "Image 7.png",
           "name" : "Image 7",
           "position" : {
-            "scale" : 1,
+            "scale" : 0.9,
             "translation-in-points" : [
-              0,
-              -123.3359375
+              0.7999999999999545,
+              -624.409375
             ]
           }
         },
