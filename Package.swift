@@ -6,7 +6,7 @@ let package = Package(
     name: "IslandLogic",
     defaultLocalization: "en",
     platforms: [
-        .macOS(.v27),
+        .macOS(.v13),
     ],
     products: [
         .library(name: "IslandLogic", targets: ["IslandLogic"]),
