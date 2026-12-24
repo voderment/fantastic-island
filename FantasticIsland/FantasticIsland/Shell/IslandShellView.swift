@@ -382,15 +382,61 @@ struct IslandShellView: View {
             return (surfaceWidth, surfaceHeight, usesOpenedVisualState)
         }()
         let premeasuredModuleColumnWidth = expandedModuleColumnWidth(for: resolvedExpandedContentWidth)
-        let surfaceShape = CodexNotchShape(
-            topCornerRadius: usesOpenedVisualState ? CodexNotchShape.openedTopRadius : CodexNotchShape.closedTopRadius,
-            bottomCornerRadius: usesOpenedVisualState ? CodexNotchShape.openedBottomRadius : CodexNotchShape.closedBottomRadius
-        )
-        let materialShape = CodexNotchShape(
-            topCornerRadius: materialSurfaceMetrics.isOpened ? CodexNotchShape.openedTopRadius : CodexNotchShape.closedTopRadius,
-            bottomCornerRadius: materialSurfaceMetrics.isOpened ? CodexNotchShape.openedBottomRadius : CodexNotchShape.closedBottomRadius
+        let chromeMetrics = ShellChromeMetrics(
+            surfaceWidth: surfaceWidth,
+            surfaceHeight: surfaceHeight,
+            materialWidth: materialSurfaceMetrics.width,
+            materialHeight: materialSurfaceMetrics.height,
+            closedTotalWidth: closedTotalWidth,
+            openBodyWidth: openBodyWidth,
+            expandedContentFrameWidth: expandedContentFrameWidth,
+            stableLayerWidth: stableLayerWidth,
+            panelShadowHorizontalInset: panelShadowHorizontalInset,
+            panelShadowBottomInset: panelShadowBottomInset,
+            premeasuredModuleColumnWidth: premeasuredModuleColumnWidth
         )
 
+        if model.effectiveShellStyle == .floatingCapsule {
+            let closedRadius = IslandShellStyleLogic.closedCornerRadius(closedHeight: closedHeight)
+            let openedRadius = IslandShellStyleLogic.openedCornerRadius
+            shellChrome(
+                metrics: chromeMetrics,
+                surfaceShape: IslandFloatingCapsuleShape(
+                    cornerRadius: usesOpenedVisualState ? openedRadius : closedRadius
+                ),
+                materialShape: IslandFloatingCapsuleShape(
+                    cornerRadius: materialSurfaceMetrics.isOpened ? openedRadius : closedRadius
+                ),
+                showsDockedTopSeam: false,
+                showsFloatingShadow: true
+            )
+        } else {
+            shellChrome(
+                metrics: chromeMetrics,
+                surfaceShape: CodexNotchShape(
+                    topCornerRadius: usesOpenedVisualState ? CodexNotchShape.openedTopRadius : CodexNotchShape.closedTopRadius,
+                    bottomCornerRadius: usesOpenedVisualState ? CodexNotchShape.openedBottomRadius : CodexNotchShape.closedBottomRadius
+                ),
+                materialShape: CodexNotchShape(
+                    topCornerRadius: materialSurfaceMetrics.isOpened ? CodexNotchShape.openedTopRadius : CodexNotchShape.closedTopRadius,
+                    bottomCornerRadius: materialSurfaceMetrics.isOpened ? CodexNotchShape.openedBottomRadius : CodexNotchShape.closedBottomRadius
+                ),
+                showsDockedTopSeam: true,
+                showsFloatingShadow: false
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func shellChrome<S: InsettableShape & Equatable>(
+        metrics: ShellChromeMetrics,
+        surfaceShape: S,
+        materialShape: S,
+        showsDockedTopSeam: Bool,
+        showsFloatingShadow: Bool
+    ) -> some View {
+        let surfaceWidth = metrics.surfaceWidth
+        let surfaceHeight = metrics.surfaceHeight
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 IslandShellBackplateSurface(
@@ -398,52 +444,78 @@ struct IslandShellView: View {
                     materialShape: materialShape,
                     width: surfaceWidth,
                     height: surfaceHeight,
-                    materialWidth: materialSurfaceMetrics.width,
-                    materialHeight: materialSurfaceMetrics.height,
+                    materialWidth: metrics.materialWidth,
+                    materialHeight: metrics.materialHeight,
                     isOpened: usesOpenedVisualState
                 )
                 .equatable()
+                .shadow(
+                    color: showsFloatingShadow ? Color.black.opacity(model.shellDragSnapReady ? 0.42 : 0.26) : .clear,
+                    radius: showsFloatingShadow ? (model.isShellDragging ? 18 : 12) : 0,
+                    x: 0,
+                    y: showsFloatingShadow ? 8 : 0
+                )
 
                 ZStack(alignment: .top) {
                     headerRow
-                        .frame(width: closedTotalWidth, alignment: .center)
+                        .frame(width: metrics.closedTotalWidth, alignment: .center)
                         .frame(height: closedHeight)
                         .frame(maxWidth: .infinity, alignment: .top)
 
                     peekContentLayer
-                        .frame(width: openBodyWidth, height: surfaceHeight, alignment: .top)
+                        .frame(width: metrics.openBodyWidth, height: surfaceHeight, alignment: .top)
                         .clipped()
                 }
                 .frame(width: surfaceWidth, height: surfaceHeight, alignment: .top)
                 .clipShape(surfaceShape)
                 .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(Color.black)
-                        .frame(height: 1)
-                        .padding(.horizontal, usesOpenedVisualState ? CodexNotchShape.openedTopRadius : CodexNotchShape.closedTopRadius)
+                    if showsDockedTopSeam {
+                        Rectangle()
+                            .fill(Color.black)
+                            .frame(height: 1)
+                            .padding(.horizontal, usesOpenedVisualState ? CodexNotchShape.openedTopRadius : CodexNotchShape.closedTopRadius)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    if model.shellDragSnapReady && !usesOpenedVisualState {
+                        Capsule()
+                            .fill(Color.white.opacity(0.72))
+                            .frame(width: 34, height: 3)
+                            .padding(.top, 7)
+                            .allowsHitTesting(false)
+                    }
                 }
                 .overlay {
                     surfaceShape
-                        .strokeBorder(Color.white.opacity(usesOpenedVisualState ? 0.07 : 0.04), lineWidth: 1)
+                        .strokeBorder(
+                            Color.white.opacity(model.shellDragSnapReady ? 0.45 : (usesOpenedVisualState ? 0.07 : 0.04)),
+                            lineWidth: model.shellDragSnapReady ? 1.4 : 1
+                        )
                 }
 
                 if showsExpandedChrome {
                     expandedChromeContentLayer
-                        .frame(width: expandedContentFrameWidth, height: surfaceHeight, alignment: .top)
+                        .frame(width: metrics.expandedContentFrameWidth, height: surfaceHeight, alignment: .top)
                         .mask {
                             surfaceShape
                                 .frame(width: surfaceWidth, height: surfaceHeight)
                         }
                 }
             }
-            .frame(width: stableLayerWidth, height: surfaceHeight, alignment: .top)
+            .frame(width: metrics.stableLayerWidth, height: surfaceHeight, alignment: .top)
         }
-        .scaleEffect(usesOpenedVisualState ? 1 : (isClosedHovering ? CodexIslandChromeMetrics.closedHoverScale : 1), anchor: .top)
-        .padding(.horizontal, panelShadowHorizontalInset)
-        .padding(.bottom, panelShadowBottomInset)
+        .scaleEffect(
+            usesOpenedVisualState ? 1 : (isClosedHovering ? CodexIslandChromeMetrics.closedHoverScale : 1),
+            anchor: showsFloatingShadow && !usesOpenedVisualState ? .center : .top
+        )
+        .padding(.horizontal, metrics.panelShadowHorizontalInset)
+        .padding(.bottom, metrics.panelShadowBottomInset)
         .animation(.spring(response: 0.38, dampingFraction: 0.8), value: isClosedHovering)
+        .animation(.spring(response: 0.42, dampingFraction: 0.86), value: model.effectiveShellStyle)
+        .animation(.easeOut(duration: 0.16), value: model.shellDragSnapReady)
+        .animation(.easeOut(duration: 0.16), value: model.isShellDragging)
         .overlay(alignment: .topLeading) {
-            collapsedModulePremeasurementView(width: premeasuredModuleColumnWidth)
+            collapsedModulePremeasurementView(width: metrics.premeasuredModuleColumnWidth)
         }
         .onPreferenceChange(PremeasuredModuleContentHeightKey.self) { height in
             let selectedModule = model.selectedModule
@@ -472,9 +544,13 @@ struct IslandShellView: View {
             }
         }
         .onTapGesture {
-            if !model.islandExpanded {
-                model.expandIsland(reason: .manualTap)
+            guard !model.islandExpanded else {
+                return
             }
+            guard IslandShellStyleLogic.expandsOnMouseDown(screenHasHardwareNotch: model.screenHasHardwareNotch) else {
+                return
+            }
+            model.expandIsland(reason: .manualTap)
         }
     }
 
@@ -824,20 +900,29 @@ struct IslandShellView: View {
     }
 }
 
+private struct ShellChromeMetrics {
+    var surfaceWidth: CGFloat
+    var surfaceHeight: CGFloat
+    var materialWidth: CGFloat
+    var materialHeight: CGFloat
+    var closedTotalWidth: CGFloat
+    var openBodyWidth: CGFloat
+    var expandedContentFrameWidth: CGFloat
+    var stableLayerWidth: CGFloat
+    var panelShadowHorizontalInset: CGFloat
+    var panelShadowBottomInset: CGFloat
+    var premeasuredModuleColumnWidth: CGFloat
+}
+
 private extension View {
-    @ViewBuilder
     func islandShellLiquidGlass<S: Shape>(in shape: S) -> some View {
-        if #available(macOS 26.0, *) {
-            self.glassEffect(.regular, in: shape)
-        } else {
-            self.background(.ultraThinMaterial, in: shape)
-        }
+        glassEffect(.regular, in: shape)
     }
 }
 
-private struct IslandShellBackplateSurface: View, Equatable {
-    let shape: CodexNotchShape
-    let materialShape: CodexNotchShape
+private struct IslandShellBackplateSurface<S: InsettableShape & Equatable>: View, Equatable {
+    let shape: S
+    let materialShape: S
     let width: CGFloat
     let height: CGFloat
     let materialWidth: CGFloat

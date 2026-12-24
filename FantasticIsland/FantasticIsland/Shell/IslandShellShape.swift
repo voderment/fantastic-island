@@ -79,3 +79,28 @@ extension CodexNotchShape {
     static let openedTopRadius: CGFloat = 22
     static let openedBottomRadius: CGFloat = 36
 }
+
+nonisolated struct IslandFloatingCapsuleShape: InsettableShape, Equatable {
+    var cornerRadius: CGFloat
+    var insetAmount: CGFloat = 0
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(cornerRadius, insetAmount) }
+        set {
+            cornerRadius = newValue.first
+            insetAmount = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let insetRect = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let radius = max(0, cornerRadius - insetAmount)
+        return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: insetRect)
+    }
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var shape = self
+        shape.insetAmount += amount
+        return shape
+    }
+}

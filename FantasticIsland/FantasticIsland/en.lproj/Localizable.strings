@@ -40,6 +40,17 @@
 "Interface Language" = "Interface Language";
 "Supports following system language, English, Simplified Chinese, and Traditional Chinese." = "Supports following system language, English, Simplified Chinese, and Traditional Chinese.";
 
+"Shell Style" = "Shell Style";
+"Float a capsule near the top, or dock it to the screen edge." = "Float a capsule near the top, or dock it to the screen edge.";
+"Floating Capsule" = "Floating Capsule";
+"Docked Notch" = "Docked Notch";
+"This display has a hardware notch, so the floating capsule stays docked." = "This display has a hardware notch, so the floating capsule stays docked.";
+"Integrated Custom Menu Bar" = "Integrated Custom Menu Bar";
+"Shows a menu bar centered with the floating capsule. Hidden while the island is docked." = "Shows a menu bar centered with the floating capsule. Hidden while the island is docked.";
+"Open Accessibility Settings" = "Open Accessibility Settings";
+"Menu titles need Accessibility access. Fantastic Island never asks for that permission on its own." = "Menu titles need Accessibility access. Fantastic Island never asks for that permission on its own.";
+"Menus need Accessibility" = "Menus need Accessibility";
+
 "Drive Logo" = "Drive Logo";
 "Choose a preset icon or upload a custom square image for the logo in the middle of the fan." = "Choose a preset icon or upload a custom square image for the logo in the middle of the fan.";
 "Choose a preset icon or upload a custom square image. The mark appears on the fan hub or air conditioner face." = "Choose a preset icon or upload a custom square image. The mark appears on the fan hub or air conditioner face.";

@@ -70,6 +70,11 @@ final class IslandAppModel: ObservableObject {
     @Published private(set) var windDriveCustomLogoPath = ""
     @Published private(set) var windDriveCustomLogoImage: NSImage?
     @Published private(set) var fanMachineKind: FanMachineKind = .fan
+    @Published private(set) var preferredShellStyle: IslandShellStyle = .floatingCapsule
+    @Published private(set) var screenHasHardwareNotch = false
+    @Published private(set) var customMenuBarEnabled = true
+    @Published private(set) var isShellDragging = false
+    @Published private(set) var shellDragSnapReady = false
     @Published private(set) var enabledModuleIDs: Set<String> = []
     @Published var islandExpanded = false
     @Published private(set) var islandPeeking = false
@@ -170,6 +175,13 @@ final class IslandAppModel: ObservableObject {
         self.fanMachineKind = FanMachineKind(
             rawValue: defaults.string(forKey: IslandDefaults.fanMachineKindKey) ?? ""
         ) ?? .fan
+        self.preferredShellStyle = IslandShellPreferences.preferredStyle(
+            storedRawValue: defaults.string(forKey: IslandDefaults.shellStyleKey)
+        )
+        self.customMenuBarEnabled = IslandShellPreferences.customMenuBarEnabled(
+            hasStoredValue: defaults.object(forKey: IslandDefaults.customMenuBarEnabledKey) != nil,
+            storedValue: defaults.bool(forKey: IslandDefaults.customMenuBarEnabledKey)
+        )
         self.enabledModuleIDs = loadedEnabledModuleIDs
         self.selectedModuleID = loadedEnabledModuleIDs.contains(codexFanModule.id)
             ? codexFanModule.id
@@ -452,6 +464,20 @@ final class IslandAppModel: ObservableObject {
     var canUseCustomWindDriveLogo: Bool { windDriveCustomLogoImage != nil }
     var expandShortcutDisplayText: String { IslandExpandShortcut.displayText }
     var twitterShortcutDisplayText: String { IslandTwitterShortcut.displayText }
+    var effectiveShellStyle: IslandShellStyle {
+        IslandShellStyleLogic.effectiveStyle(
+            preferred: preferredShellStyle,
+            screenHasHardwareNotch: screenHasHardwareNotch
+        )
+    }
+
+    var showsCustomMenuBar: Bool {
+        IslandShellStyleLogic.customMenuBarIsVisible(
+            effectiveStyle: effectiveShellStyle,
+            settingEnabled: customMenuBarEnabled
+        )
+    }
+
     var resolvedLocale: Locale {
         if let localeIdentifier = interfaceLanguage.localeIdentifier {
             return Locale(identifier: localeIdentifier)
@@ -726,6 +752,62 @@ final class IslandAppModel: ObservableObject {
     func setInterfaceLanguage(_ language: IslandInterfaceLanguage) {
         interfaceLanguage = language
         UserDefaults.standard.set(language.rawValue, forKey: IslandDefaults.interfaceLanguageKey)
+        shellController.refreshTakeoverMenuBar()
+    }
+
+    @discardableResult
+    func noteHardwareNotch(_ present: Bool) -> Bool {
+        guard screenHasHardwareNotch != present else {
+            return false
+        }
+        screenHasHardwareNotch = present
+        return true
+    }
+
+    func setPreferredShellStyle(_ style: IslandShellStyle) {
+        guard preferredShellStyle != style else {
+            return
+        }
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) {
+            preferredShellStyle = style
+        }
+        UserDefaults.standard.set(style.rawValue, forKey: IslandDefaults.shellStyleKey)
+        isShellDragging = false
+        shellDragSnapReady = false
+        shellController.reposition(animated: true)
+    }
+
+    func setCustomMenuBarEnabled(_ enabled: Bool) {
+        guard customMenuBarEnabled != enabled else {
+            return
+        }
+        customMenuBarEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: IslandDefaults.customMenuBarEnabledKey)
+        shellController.refreshTakeoverMenuBar()
+    }
+
+    func setShellDragFeedback(isDragging: Bool, snapReady: Bool) {
+        if isShellDragging != isDragging {
+            isShellDragging = isDragging
+        }
+        if shellDragSnapReady != snapReady {
+            shellDragSnapReady = snapReady
+        }
+    }
+
+    func openAccessibilitySettings() {
+        let candidates = [
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility",
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+        ]
+        for candidate in candidates {
+            guard let url = URL(string: candidate) else {
+                continue
+            }
+            if NSWorkspace.shared.open(url) {
+                return
+            }
+        }
     }
 
     func setWindDriveLogoPreset(_ preset: WindDriveLogoPreset) {

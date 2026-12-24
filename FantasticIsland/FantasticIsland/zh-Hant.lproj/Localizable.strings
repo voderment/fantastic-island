@@ -40,6 +40,17 @@
 "Interface Language" = "介面語言";
 "Supports following system language, English, Simplified Chinese, and Traditional Chinese." = "支援跟隨系統、English、簡體中文、繁體中文。";
 
+"Shell Style" = "外殼樣式";
+"Float a capsule near the top, or dock it to the screen edge." = "讓動態島以膠囊懸浮在螢幕頂部附近，或貼齊螢幕上緣。";
+"Floating Capsule" = "懸浮膠囊";
+"Docked Notch" = "貼頂瀏海";
+"This display has a hardware notch, so the floating capsule stays docked." = "此顯示器有硬體瀏海，懸浮膠囊無法使用，會維持貼頂瀏海。";
+"Integrated Custom Menu Bar" = "整合自訂選單列";
+"Shows a menu bar centered with the floating capsule. Hidden while the island is docked." = "在懸浮膠囊的高度顯示自訂選單列；貼頂瀏海時自動隱藏。";
+"Open Accessibility Settings" = "開啟輔助使用設定";
+"Menu titles need Accessibility access. Fantastic Island never asks for that permission on its own." = "顯示 App 選單需要輔助使用權限。Fantastic Island 不會自動跳出授權請求。";
+"Menus need Accessibility" = "選單需要輔助使用";
+
 "Drive Logo" = "驅動圖示";
 "Choose a preset icon or upload a custom square image for the logo in the middle of the fan." = "可選擇預設圖示，或上傳自訂方形圖片作為風扇中心圖示。";
 "Choose a preset icon or upload a custom square image. The mark appears on the fan hub or air conditioner face." = "可選擇預設圖示，或上傳自訂方形圖片；標識會顯示在風扇輪轂或空調面板上。";

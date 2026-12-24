@@ -42,8 +42,10 @@ final class IslandShellController {
     private static let openedContentBottomPadding: CGFloat = CodexIslandChromeMetrics.openedSurfaceBottomInset
 
     fileprivate weak var model: IslandAppModel?
+    private let takeoverMenuBar = IslandTakeoverMenuBarController()
     private var panel: IslandShellPanel?
     private var closedActivationPanel: IslandClosedActivationPanel?
+    private var dragUpwardTranslation: CGFloat = 0
     private var screenObserver: NSObjectProtocol?
     private var globalClickMonitor: Any?
     private var localClickMonitor: Any?
@@ -72,11 +74,18 @@ final class IslandShellController {
     func show(using model: IslandAppModel) {
         self.model = model
         cancelPendingCloseResize(resetCollapseState: true)
+        if let screen = targetScreen {
+            model.noteHardwareNotch(screen.safeAreaInsets.top > 0)
+        }
         let panel = self.panel ?? makePanel(using: model)
         self.panel = panel
         refreshRootViewIfNeeded(using: model, on: resolvedPanelScreen(for: panel))
         guard let screen = resolvedPanelScreen(for: panel) else {
+            takeoverMenuBar.hide()
             return
+        }
+        if model.noteHardwareNotch(screen.safeAreaInsets.top > 0) {
+            refreshRootViewIfNeeded(using: model, on: screen, force: true)
         }
         let targetFrame = holdingPanelFrame(for: model, on: screen)
         if panel.frame != targetFrame {
@@ -87,6 +96,7 @@ final class IslandShellController {
         panel.acceptsMouseMovedEvents = isPanelInteractive(for: model)
         orderPanelFront(panel, activate: model.islandExpanded)
         syncClosedActivationPanel(using: model, on: screen)
+        syncTakeoverMenuBar(on: screen)
         startEventMonitoring()
     }
 
@@ -113,6 +123,7 @@ final class IslandShellController {
         panel.acceptsMouseMovedEvents = true
         hideClosedActivationPanel()
         orderPanelFront(panel, activate: true)
+        syncTakeoverMenuBar(on: screen)
         startEventMonitoring()
     }
 
@@ -140,6 +151,7 @@ final class IslandShellController {
         panel.acceptsMouseMovedEvents = isInteractive
         orderPanelFront(panel, activate: false)
         hideClosedActivationPanel()
+        syncTakeoverMenuBar(on: screen)
         startEventMonitoring()
     }
 
@@ -147,23 +159,35 @@ final class IslandShellController {
         cancelPendingCloseResize(resetCollapseState: true)
         panel?.orderOut(nil)
         hideClosedActivationPanel()
+        takeoverMenuBar.hide()
         stopEventMonitoring()
     }
 
-    func reposition(refreshRootView: Bool = false) {
+    func reposition(refreshRootView: Bool = false, animated: Bool = false) {
         guard let model,
               let panel,
               let screen = resolvedPanelScreen(for: panel) else {
+            takeoverMenuBar.hide()
             return
         }
 
-        refreshRootViewIfNeeded(using: model, on: screen, force: refreshRootView)
+        let notchChanged = model.noteHardwareNotch(screen.safeAreaInsets.top > 0)
+        refreshRootViewIfNeeded(using: model, on: screen, force: refreshRootView || notchChanged)
         IslandTransitionDiagnostics.panel(
             "reposition refreshRootView=\(refreshRootView) transitioning=\(model.islandLayoutTransitionInFlight)"
         )
-        updatePanelFrame(panel, using: model, on: screen)
+        updatePanelFrame(panel, using: model, on: screen, animated: animated)
         computeNotchRect(screen: screen)
-        syncClosedActivationPanel(using: model, on: screen)
+        syncClosedActivationPanel(using: model, on: screen, animated: animated)
+        syncTakeoverMenuBar(on: screen)
+    }
+
+    func refreshTakeoverMenuBar() {
+        guard let panel else {
+            takeoverMenuBar.hide()
+            return
+        }
+        syncTakeoverMenuBar(on: resolvedPanelScreen(for: panel))
     }
 
     func contentRect(for model: IslandAppModel, in bounds: NSRect) -> NSRect {
@@ -345,12 +369,18 @@ final class IslandShellController {
 
     private func holdingPanelFrame(for model: IslandAppModel, on screen: NSScreen) -> NSRect {
         let size = holdingPanelSize(for: model, on: screen)
+        let topGap = shellTopGap(for: model)
         return NSRect(
             x: screen.frame.midX - size.width / 2,
-            y: screen.frame.maxY - size.height,
+            y: screen.frame.maxY - size.height - topGap,
             width: size.width,
             height: size.height
         )
+    }
+
+    private func shellTopGap(for model: IslandAppModel) -> CGFloat {
+        let resting = IslandShellStyleLogic.restingTopInset(for: model.effectiveShellStyle)
+        return max(0, resting - dragUpwardTranslation)
     }
 
     private func holdingPanelSize(for model: IslandAppModel, on screen: NSScreen) -> CGSize {
@@ -408,9 +438,10 @@ final class IslandShellController {
 
         let width = closedPanelWidth(for: model, on: screen)
         let height = closedNotchHeight(for: screen)
+        let topGap = shellTopGap(for: model)
         return NSRect(
             x: screen.frame.midX - width / 2,
-            y: screen.frame.maxY - height,
+            y: screen.frame.maxY - height - topGap,
             width: width,
             height: height
         )
@@ -424,11 +455,16 @@ final class IslandShellController {
         return targetScreen ?? NSScreen.main ?? NSScreen.screens.first
     }
 
-    private func updatePanelFrame(_ panel: IslandShellPanel, using model: IslandAppModel, on screen: NSScreen) {
+    private func updatePanelFrame(
+        _ panel: IslandShellPanel,
+        using model: IslandAppModel,
+        on screen: NSScreen,
+        animated: Bool = false
+    ) {
         let openedFrame = holdingPanelFrame(for: model, on: screen)
 
         if !model.islandLayoutTransitionInFlight, panel.frame != openedFrame {
-            panel.setFrame(openedFrame, display: false)
+            setWindowFrame(panel, to: openedFrame, animated: animated)
         }
 
         if model.islandUsesOpenedVisualState {
@@ -443,7 +479,7 @@ final class IslandShellController {
         panel.acceptsMouseMovedEvents = false
     }
 
-    private func syncClosedActivationPanel(using model: IslandAppModel, on screen: NSScreen) {
+    private func syncClosedActivationPanel(using model: IslandAppModel, on screen: NSScreen, animated: Bool = false) {
         guard !model.islandUsesOpenedVisualState,
               let activationRect = closedActivationRect(for: model) else {
             hideClosedActivationPanel()
@@ -454,10 +490,78 @@ final class IslandShellController {
         self.closedActivationPanel = activationPanel
 
         if activationPanel.frame != activationRect {
-            activationPanel.setFrame(activationRect, display: false)
+            setWindowFrame(activationPanel, to: activationRect, animated: animated)
         }
 
-        activationPanel.orderFrontRegardless()
+        if !activationPanel.isVisible {
+            activationPanel.orderFrontRegardless()
+        }
+    }
+
+    private func setWindowFrame(_ window: NSWindow, to frame: NSRect, animated: Bool) {
+        guard window.frame != frame else {
+            return
+        }
+        guard animated else {
+            window.setFrame(frame, display: false)
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.42
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 0.84, 0.28, 1)
+            window.animator().setFrame(frame, display: true)
+        }
+    }
+
+    private func applyInteractiveFrames() {
+        guard let model, let panel, let screen = resolvedPanelScreen(for: panel) else {
+            return
+        }
+        let frame = holdingPanelFrame(for: model, on: screen)
+        if panel.frame != frame {
+            panel.setFrame(frame, display: false)
+        }
+        syncClosedActivationPanel(using: model, on: screen, animated: false)
+    }
+
+    private func syncTakeoverMenuBar(on screen: NSScreen?) {
+        guard let model, let screen, model.showsCustomMenuBar else {
+            takeoverMenuBar.hide()
+            return
+        }
+        takeoverMenuBar.update(
+            visible: true,
+            screenFrame: screen.frame,
+            closedCapsuleFrame: restingClosedCapsuleFrame(for: model, on: screen),
+            obstructionWidth: menuBarObstructionWidth(for: model, on: screen),
+            locale: model.resolvedLocale
+        )
+    }
+
+    private func restingClosedCapsuleFrame(for model: IslandAppModel, on screen: NSScreen) -> NSRect {
+        let width = closedPanelWidth(for: model, on: screen)
+        let height = closedNotchHeight(for: screen)
+        let inset = IslandShellStyleLogic.restingTopInset(for: .floatingCapsule)
+        return NSRect(
+            x: screen.frame.midX - width / 2,
+            y: screen.frame.maxY - height - inset,
+            width: width,
+            height: height
+        )
+    }
+
+    private func menuBarObstructionWidth(for model: IslandAppModel, on screen: NSScreen) -> CGFloat {
+        let padding = IslandShellStyleLogic.menuBarClosedGapPadding
+        let closedWidth = closedPanelWidth(for: model, on: screen) + (padding * 2)
+        let openedWidth: CGFloat
+        if model.peekCapturesMouseEvents {
+            openedWidth = peekShellWidth(for: screen) + (CodexIslandChromeMetrics.openedShadowHorizontalInset * 2)
+        } else if model.islandExpanded || model.islandUsesOpenedVisualState {
+            openedWidth = expandedShellWidth(for: model, on: screen) + (CodexIslandChromeMetrics.openedShadowHorizontalInset * 2)
+        } else {
+            openedWidth = closedWidth
+        }
+        return max(closedWidth, openedWidth)
     }
 
     private func hideClosedActivationPanel() {
@@ -563,17 +667,84 @@ final class IslandShellController {
             return
         }
 
-        // Gesture recognizers can miss edge taps during rapid state switches;
-        // event-monitor fallback keeps first-click expansion reliable.
+        // Hardware-notch screens still expand on mouse-down. Other screens let the
+        // closed activation view separate a click from a vertical drag.
+        guard IslandShellStyleLogic.expandsOnMouseDown(screenHasHardwareNotch: model.screenHasHardwareNotch) else {
+            return
+        }
         model.expandIsland(reason: .manualTap)
+    }
+
+    fileprivate var closedActivationExpandsImmediately: Bool {
+        guard let model else {
+            return true
+        }
+        return IslandShellStyleLogic.expandsOnMouseDown(screenHasHardwareNotch: model.screenHasHardwareNotch)
     }
 
     fileprivate func handleClosedActivationMouseDown() {
         guard let model, !model.islandExpanded else {
             return
         }
-
+        guard closedActivationExpandsImmediately else {
+            return
+        }
         model.expandIsland(reason: .manualTap)
+    }
+
+    fileprivate func handleClosedActivationDragChanged(translationY: CGFloat, totalDistance: CGFloat) {
+        guard let sample = dragSample(translationY: translationY, totalDistance: totalDistance, phase: .changed),
+              case let .tracking(upward, snapReady) = IslandShellDragLogic.resolve(sample) else {
+            return
+        }
+        dragUpwardTranslation = upward
+        model?.setShellDragFeedback(
+            isDragging: totalDistance >= IslandShellStyleLogic.clickDistance,
+            snapReady: snapReady
+        )
+        applyInteractiveFrames()
+    }
+
+    fileprivate func handleClosedActivationDragEnded(translationY: CGFloat, totalDistance: CGFloat) {
+        guard let model,
+              let sample = dragSample(translationY: translationY, totalDistance: totalDistance, phase: .ended) else {
+            return
+        }
+        let outcome = IslandShellDragLogic.resolve(sample)
+        dragUpwardTranslation = 0
+        model.setShellDragFeedback(isDragging: false, snapReady: false)
+        switch outcome {
+        case .expand:
+            applyInteractiveFrames()
+            model.expandIsland(reason: .manualTap)
+        case .snapToDocked:
+            model.setPreferredShellStyle(.dockedNotch)
+        case .detachToFloating:
+            model.setPreferredShellStyle(.floatingCapsule)
+        case .springBack:
+            reposition(animated: true)
+        case .tracking:
+            break
+        }
+    }
+
+    private func dragSample(
+        translationY: CGFloat,
+        totalDistance: CGFloat,
+        phase: IslandShellDragPhase
+    ) -> IslandShellDragLogic.Sample? {
+        guard let model else {
+            return nil
+        }
+        let style = model.effectiveShellStyle
+        return IslandShellDragLogic.Sample(
+            style: style,
+            screenHasHardwareNotch: model.screenHasHardwareNotch,
+            translationY: translationY,
+            totalDistance: totalDistance,
+            restingTopInset: IslandShellStyleLogic.restingTopInset(for: style),
+            phase: phase
+        )
     }
 
     fileprivate func handleClosedActivationHover(_ hovering: Bool) {
@@ -621,6 +792,7 @@ final class IslandShellController {
         panel.ignoresMouseEvents = false
 
         let activationView = IslandClosedActivationView(frame: NSRect(origin: .zero, size: frame.size))
+        activationView.autoresizingMask = [.width, .height]
         activationView.notchController = self
         panel.contentView = activationView
 
@@ -690,7 +862,31 @@ private final class IslandClosedActivationView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        notchController?.handleClosedActivationMouseDown()
+        guard let controller = notchController else {
+            return
+        }
+        if controller.closedActivationExpandsImmediately {
+            controller.handleClosedActivationMouseDown()
+            return
+        }
+
+        let start = NSEvent.mouseLocation
+        guard let window else {
+            return
+        }
+        while true {
+            guard let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) else {
+                break
+            }
+            let latest = NSEvent.mouseLocation
+            let translationY = latest.y - start.y
+            let totalDistance = hypot(latest.x - start.x, latest.y - start.y)
+            if next.type == .leftMouseUp {
+                controller.handleClosedActivationDragEnded(translationY: translationY, totalDistance: totalDistance)
+                break
+            }
+            controller.handleClosedActivationDragChanged(translationY: translationY, totalDistance: totalDistance)
+        }
     }
 
     override func mouseEntered(with event: NSEvent) {

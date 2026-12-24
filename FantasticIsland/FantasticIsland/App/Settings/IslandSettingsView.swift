@@ -210,6 +210,49 @@ struct IslandSettingsView: View {
                     )
                 }
             }
+
+            SettingsCard {
+                VStack(alignment: .leading, spacing: 14) {
+                    SettingsControlRow(
+                        title: "Shell Style",
+                        detail: "Float a capsule near the top, or dock it to the screen edge."
+                    ) {
+                        CapsuleMenuPicker(
+                            selection: Binding(
+                                get: { model.preferredShellStyle },
+                                set: { model.setPreferredShellStyle($0) }
+                            ),
+                            options: IslandShellStyle.allCases,
+                            title: \.settingsTitle
+                        )
+                    }
+
+                    if model.screenHasHardwareNotch {
+                        Text("This display has a hardware notch, so the floating capsule stays docked.")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.orange.opacity(0.88))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    ToggleRow(
+                        title: "Integrated Custom Menu Bar",
+                        detail: "Shows a menu bar centered with the floating capsule. Hidden while the island is docked.",
+                        isOn: Binding(
+                            get: { model.customMenuBarEnabled },
+                            set: { model.setCustomMenuBarEnabled($0) }
+                        )
+                    )
+
+                    Text("Menu titles need Accessibility access. Fantastic Island never asks for that permission on its own.")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    SecondaryActionButton(title: "Open Accessibility Settings") {
+                        model.openAccessibilitySettings()
+                    }
+                }
+            }
         }
     }
 

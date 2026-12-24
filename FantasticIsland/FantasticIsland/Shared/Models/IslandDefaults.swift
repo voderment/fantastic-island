@@ -11,6 +11,8 @@ enum IslandDefaults {
     static let fanMachineKindKey = "island.settings.fan.machineKind"
     static let enabledModuleIDsKey = "island.settings.enabledModuleIDs"
     static let fanModuleDefaultEnabledMigrationKey = "island.settings.fanModule.defaultEnabledMigration"
+    static let shellStyleKey = "island.settings.shellStyle"
+    static let customMenuBarEnabledKey = "island.settings.customMenuBarEnabled"
 
     private static let legacyAudioMutedKey = "audioMuted"
 

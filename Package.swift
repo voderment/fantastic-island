@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.4
 
 import PackageDescription
 
@@ -6,7 +6,7 @@ let package = Package(
     name: "IslandLogic",
     defaultLocalization: "en",
     platforms: [
-        .macOS(.v13),
+        .macOS(.v27),
     ],
     products: [
         .library(name: "IslandLogic", targets: ["IslandLogic"]),
@@ -23,6 +23,7 @@ let package = Package(
                 "Modules/Clash/Models/ClashModuleSettings.swift",
                 "Modules/XPost/Models/XPostTextValidation.swift",
                 "Shared/Security/KeychainSecretStore.swift",
+                "Shared/Models/IslandShellStyleLogic.swift",
             ]
         ),
         .testTarget(
