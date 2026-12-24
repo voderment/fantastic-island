@@ -194,7 +194,13 @@ final class IslandAppModel: ObservableObject {
         audioController.setMuted(isAudioMuted)
         bindModules()
         refreshFromModules(now: .now)
-        shellController.show(using: self)
+        // init() runs inside @StateObject's graph update. Presenting the panels
+        // here would lay out their NSHostingViews synchronously and re-enter
+        // AttributeGraph, so show them on the next main-queue turn instead.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.shellController.show(using: self)
+        }
         _ = globalHotKeyController
     }
 

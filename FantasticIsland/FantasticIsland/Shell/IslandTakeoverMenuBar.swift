@@ -244,6 +244,7 @@ final class IslandTakeoverMenuBarController {
 
     func hide() {
         isPresented = false
+        pendingPlacements.removeAll()
         leftPanel?.orderOut(nil)
         rightPanel?.orderOut(nil)
     }
@@ -396,7 +397,33 @@ final class IslandTakeoverMenuBarController {
         return panel
     }
 
+    private var pendingPlacements: [ObjectIdentifier: (panel: NSPanel, frame: NSRect)] = [:]
+    private var placementScheduled = false
+
+    /// Records the target frame and applies it on the next main-queue turn.
+    /// Callers can run inside a SwiftUI graph update (launch, settings bindings);
+    /// moving or ordering front a panel that hosts an NSHostingView lays it out
+    /// synchronously, which would re-enter AttributeGraph and abort.
     private func place(_ panel: NSPanel, frame: NSRect) {
+        pendingPlacements[ObjectIdentifier(panel)] = (panel, frame)
+        guard !placementScheduled else { return }
+        placementScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.applyPendingPlacements()
+        }
+    }
+
+    private func applyPendingPlacements() {
+        placementScheduled = false
+        let placements = pendingPlacements
+        pendingPlacements.removeAll()
+        guard isPresented else { return }
+        for (_, item) in placements {
+            applyPlacement(item.panel, frame: item.frame)
+        }
+    }
+
+    private func applyPlacement(_ panel: NSPanel, frame: NSRect) {
         guard frame.width > 1, frame.height > 1 else {
             panel.orderOut(nil)
             return
