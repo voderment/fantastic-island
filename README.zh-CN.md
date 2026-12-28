@@ -111,6 +111,7 @@ scripts/create-dmg.sh
 
 ## 发布说明
 
+- [v0.6.0](./docs/releases/v0.6.0.md) - 悬浮胶囊壳层、自定义菜单栏与风扇模组扩展
 - [v0.5.0](./docs/releases/v0.5.0.md) - Fan 模组与岛体性能优化
 - [v0.4.0](./docs/releases/v0.4.0.md) - Codex 用量热力图与 X 发帖器
 - [v0.3.0](./docs/releases/v0.3.0.md) - Player 播放源切换与 Codex 问题流

@@ -112,6 +112,7 @@ The DMG layout uses a plain Finder window for now: a large `Fantastic Island.app
 
 ## Releases
 
+- [v0.6.0](./docs/releases/v0.6.0.md) - Floating capsule shell, custom menu bar, and fan module expansion
 - [v0.5.0](./docs/releases/v0.5.0.md) - Fan module and island performance polish
 - [v0.4.0](./docs/releases/v0.4.0.md) - Codex usage heatmap and X composer
 - [v0.3.0](./docs/releases/v0.3.0.md) - Player source switching and Codex question flow
